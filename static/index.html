@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GCP Schema Architect — Powered by Google ADK</title>
+    <!-- Modern Premium Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Mermaid.js for dynamic ER rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <script>
+        if (typeof mermaid !== 'undefined') {
+            mermaid.initialize({
+                startOnLoad: false,
+                theme: 'dark',
+                securityLevel: 'loose',
+                themeVariables: {
+                    background: '#0d0e15',
+                    primaryColor: '#8a2be2',
+                    primaryTextColor: '#fff',
+                    lineColor: '#00f2fe'
+                }
+            });
+        } else {
+            console.warn("Mermaid library could not be loaded; running in offline simulation mode for ER diagrams.");
+        }
+    </script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="dark-theme">
+    <div class="app-container">
+        
+        <!-- App Header -->
+        <header class="main-header">
+            <div class="logo-area">
+                <div class="glowing-orb"></div>
+                <h1>GCP <span class="accent-text">Schema Architect</span></h1>
+                <span class="badge">Google ADK</span>
+            </div>
+            
+            <!-- Global GCP Configuration Header Panel -->
+            <div class="gcp-config-bar">
+                <div class="input-group">
+                    <label for="gcp-project"><i class="fa-solid fa-folder-tree"></i> GCP Project</label>
+                    <input type="text" id="gcp-project" value="pitch-genie" placeholder="project-id">
+                </div>
+                <div class="input-group">
+                    <label for="gcp-region"><i class="fa-solid fa-earth-americas"></i> Region</label>
+                    <select id="gcp-region">
+                        <option value="us-central1" selected>us-central1 (Iowa)</option>
+                        <option value="us-east1">us-east1 (S. Carolina)</option>
+                        <option value="europe-west1">us-west1 (Oregon)</option>
+                        <option value="europe-west1">europe-west1 (Belgium)</option>
+                        <option value="asia-east1">asia-east1 (Taiwan)</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label for="gcp-model"><i class="fa-solid fa-brain"></i> Model</label>
+                    <select id="gcp-model">
+                        <!-- Loaded dynamically -->
+                        <option value="gemini-3.5-flash">gemini-3.5-flash</option>
+                    </select>
+                </div>
+                <div class="toggle-group">
+                    <label for="dry-run-toggle"><i class="fa-solid fa-shield-halved"></i> Dry Run Mode</label>
+                    <input type="checkbox" id="dry-run-toggle">
+                </div>
+            </div>
+        </header>
+
+        <!-- Tab Controls Navigation -->
+        <nav class="tab-navigation">
+            <button class="tab-btn active" data-tab="tab-chat"><i class="fa-solid fa-comments"></i> Chat & Design</button>
+            <button class="tab-btn" data-tab="tab-skills" id="nav-skills"><i class="fa-solid fa-wand-magic-sparkles"></i> Agent Skills Editor</button>
+            <button class="tab-btn" data-tab="tab-deploy"><i class="fa-solid fa-cloud-arrow-up"></i> Deploy & Synthesize</button>
+            <button class="tab-btn" data-tab="tab-explorer"><i class="fa-solid fa-folder-tree"></i> Data Explorer & Cleanup</button>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            
+            <!-- TAB 1: Chat & Design -->
+            <section id="tab-chat" class="tab-panel active">
+                <div class="split-layout">
+                    <!-- Left: Interactive Chatbot Terminal -->
+                    <div class="pane chat-pane">
+                        <div class="pane-header">
+                            <h2><i class="fa-solid fa-robot"></i> AI Architect Chat</h2>
+                            <span class="subtitle">Discuss requirements to build the schema</span>
+                        </div>
+                        <div class="chat-history" id="chat-messages">
+                            <div class="chat-message model">
+                                <div class="message-sender">GCP Schema Architect</div>
+                                <div class="message-text">
+                                    Welcome! I am your <strong>GCP Schema Architect</strong>. 
+                                    Describe your business use case (e.g. <em>"I want an e-commerce data warehouse for orders and customer profiles, and a bucket for storing receipts"</em>), and I will generate your relational schemas or bucket structures.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="preference-row">
+                            <label>Preference:</label>
+                            <label class="radio-label"><input type="radio" name="pref-db" value="both" checked> Both</label>
+                            <label class="radio-label"><input type="radio" name="pref-db" value="structured"> BigQuery Only</label>
+                            <label class="radio-label"><input type="radio" name="pref-db" value="unstructured"> GCS Only</label>
+                        </div>
+                        <div class="chat-input-area">
+                            <textarea id="chat-input" placeholder="Type business description, ask to modify columns, etc..."></textarea>
+                            <button id="send-chat-btn"><i class="fa-solid fa-paper-plane"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Right: Interactive Schema Inspector / Diagram -->
+                    <div class="pane schema-pane">
+                        <div class="pane-header-row">
+                            <div class="pane-header">
+                                <h2><i class="fa-solid fa-database"></i> Schema Visualizer</h2>
+                                <span class="subtitle">Inspect and customize before provisioning</span>
+                            </div>
+                            <div class="schema-tabs">
+                                <button class="schema-tab-btn active" data-schema-tab="schema-er"><i class="fa-solid fa-diagram-project"></i> ER Diagram</button>
+                                <button class="schema-tab-btn" data-schema-tab="schema-tables"><i class="fa-solid fa-table"></i> BigQuery Tables</button>
+                                <button class="schema-tab-btn" data-schema-tab="schema-buckets"><i class="fa-solid fa-bucket"></i> GCS Buckets</button>
+                            </div>
+                        </div>
+
+                        <div class="schema-content-container">
+                            <!-- Sub-tab 1: ER Diagram -->
+                            <div id="schema-er" class="schema-panel active">
+                                <div class="empty-schema-msg" id="er-empty">
+                                    <i class="fa-solid fa-diagram-project"></i>
+                                    <p>Describe your business context in the chatbot to generate a schema and render the Entity-Relationship diagram.</p>
+                                </div>
+                                <div id="er-diagram-container" class="mermaid-container">
+                                    <!-- Rendered dynamically -->
+                                </div>
+                            </div>
+
+                            <!-- Sub-tab 2: BigQuery Tables Grid -->
+                            <div id="schema-tables" class="schema-panel">
+                                <div class="empty-schema-msg" id="tables-empty">
+                                    <i class="fa-solid fa-table"></i>
+                                    <p>No BigQuery tables generated yet.</p>
+                                </div>
+                                <div id="tables-grid-container" class="schema-grid">
+                                    <!-- Dynamic tables generated -->
+                                </div>
+                            </div>
+
+                            <!-- Sub-tab 3: GCS Buckets Layout -->
+                            <div id="schema-buckets" class="schema-panel">
+                                <div class="empty-schema-msg" id="buckets-empty">
+                                    <i class="fa-solid fa-bucket"></i>
+                                    <p>No GCS bucket schemas generated yet.</p>
+                                </div>
+                                <div id="buckets-layout-container" class="bucket-layout">
+                                    <!-- Dynamic buckets generated -->
+                                </div>
+                            </div>
+                        </div>
+                        <div class="actions-row" style="margin-top: 15px; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 15px;">
+                            <button class="primary-btn" id="btn-approve-schema" disabled><i class="fa-solid fa-check-double"></i> Approve Schema & Proceed to Deployment</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: Agent Skills Editor -->
+            <section id="tab-skills" class="tab-panel">
+                <div class="split-layout">
+                    <!-- Left Skills List -->
+                    <div class="pane skills-list-pane">
+                        <div class="pane-header">
+                            <h2><i class="fa-solid fa-gears"></i> Agent Skills Registry</h2>
+                            <span class="subtitle">Select skill guidelines to review or customize</span>
+                        </div>
+                        <div class="skills-menu" id="skills-menu-list">
+                            <!-- Dynamically loaded skills list -->
+                        </div>
+                    </div>
+
+                    <!-- Right Markdown Editor -->
+                    <div class="pane skill-editor-pane">
+                        <div class="pane-header-row">
+                            <div class="pane-header">
+                                <h2 id="editor-skill-name">Skill: Guidelines</h2>
+                                <span class="subtitle">Refine the AI agent's rules and modeling constraints (changes apply instantly)</span>
+                            </div>
+                            <button class="primary-btn" id="save-skill-btn"><i class="fa-solid fa-floppy-disk"></i> Save Skill Rules</button>
+                        </div>
+                        <div class="editor-container">
+                            <textarea id="skill-markdown-text" class="code-editor" placeholder="# Write SKILL.md guidelines here..."></textarea>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 3: Deploy & Synthesize -->
+            <section id="tab-deploy" class="tab-panel">
+                <div class="split-layout">
+                    <!-- Left: Cloud Provisioning Setup -->
+                    <div class="pane deploy-setup-pane">
+                        <div class="pane-header">
+                            <h2><i class="fa-solid fa-circle-play"></i> Step 1: Provision Resources</h2>
+                            <span class="subtitle">Deploy validated tables/buckets to the target GCP environment</span>
+                        </div>
+                        
+                        <div class="deployment-summary">
+                            <div class="summary-card">
+                                <h3>Target GCP Dataset</h3>
+                                <p><i class="fa-solid fa-database"></i> <span id="summary-bq-dataset">schema_architect_dataset</span></p>
+                                <span class="card-detail">Created inside BigQuery</span>
+                            </div>
+                            <div class="summary-card">
+                                <h3>Target GCS Bucket</h3>
+                                <p><i class="fa-solid fa-bucket"></i> <span id="summary-gcs-bucket">pitch-genie-schema-architect-bucket</span></p>
+                                <span class="card-detail">Created in GCS</span>
+                            </div>
+                        </div>
+
+                        <div class="actions-row">
+                            <button class="primary-btn pulse-glow" id="btn-trigger-provision" disabled><i class="fa-solid fa-lock"></i> Pending Schema Approval</button>
+                        </div>
+
+                        <!-- Progress logger console -->
+                        <div class="setup-console" id="setup-logs-container">
+                            <div class="console-header">Deploy & Verification Pipeline</div>
+                            <div class="console-body" id="setup-logs">
+                                <div class="log-line text-muted">Ready to initialize provisioning...</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Synthetic Data Generation -->
+                    <div class="pane synthesis-pane">
+                        <div class="pane-header">
+                            <h2><i class="fa-solid fa-vials"></i> Step 2: Synthesize Data</h2>
+                            <span class="subtitle">Populate your resources with relevant, schema-consistent mock values</span>
+                        </div>
+
+                        <div class="synthesis-parameters">
+                            <div class="param-slider">
+                                <div class="slider-header">
+                                    <label for="slider-rows">BigQuery Rows / Table</label>
+                                    <span class="slider-value" id="val-rows">15</span>
+                                </div>
+                                <input type="range" id="slider-rows" min="5" max="100" value="15">
+                            </div>
+                            <div class="param-slider">
+                                <div class="slider-header">
+                                    <label for="slider-docs">GCS Documents / Folder</label>
+                                    <span class="slider-value" id="val-docs">5</span>
+                                </div>
+                                <input type="range" id="slider-docs" min="2" max="30" value="5">
+                            </div>
+                        </div>
+
+                        <div class="actions-row">
+                            <button class="primary-btn" id="btn-trigger-synthesis" disabled><i class="fa-solid fa-wand-magic-sparkles"></i> Synthesize and Load Data</button>
+                        </div>
+
+                        <!-- Synthesis Progress bar and sample grid -->
+                        <div class="synthesis-results-wrapper">
+                            <div class="progress-bar-container" id="synthesis-progress-wrapper" style="display: none;">
+                                <div class="progress-label">Synthesizing & Loading to GCP...</div>
+                                <div class="progress-bar-track">
+                                    <div class="progress-bar-fill" id="synthesis-progress-fill"></div>
+                                </div>
+                            </div>
+
+                            <div class="samples-tab-wrapper">
+                                <div class="samples-header">Synthetic Samples Preview</div>
+                                <div class="samples-body" id="synthesis-samples-preview">
+                                    <p class="text-muted text-center" style="margin-top: 50px;">Provision resources first, then run data synthesis to preview realistic records.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- TAB 4: Data Explorer & Cleanup -->
+            <section id="tab-explorer" class="tab-panel">
+                <div class="split-layout">
+                    <!-- Left: Resource Manager (List of deployed tables/files) -->
+                    <div class="pane resource-manager-pane">
+                        <div class="pane-header">
+                            <h2><i class="fa-solid fa-layer-group"></i> Deployed Resources</h2>
+                            <span class="subtitle">Select resources to clean up or click to explore data</span>
+                        </div>
+                        <div class="actions-row" style="justify-content: space-between;">
+                            <button class="secondary-btn" id="btn-refresh-resources"><i class="fa-solid fa-arrows-rotate"></i> Refresh List</button>
+                            <button class="danger-btn" id="btn-delete-selected" disabled><i class="fa-solid fa-trash-can"></i> Delete Selected</button>
+                        </div>
+                        
+                        <div class="resource-list-container" id="resource-list-container">
+                            <!-- BQ Tables Section -->
+                            <div class="resource-group">
+                                <h3><i class="fa-solid fa-database"></i> BigQuery Tables (schema_architect_dataset)</h3>
+                                <div id="bq-tables-list" class="resource-items">
+                                    <p class="text-muted">Loading...</p>
+                                </div>
+                            </div>
+                            
+                            <!-- GCS Files Section -->
+                            <div class="resource-group" style="margin-top: 20px;">
+                                <h3><i class="fa-solid fa-bucket"></i> GCS Files (<span id="explorer-bucket-name">...</span>)</h3>
+                                <div id="gcs-files-list" class="resource-items">
+                                    <p class="text-muted">Loading...</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Data Viewer -->
+                    <div class="pane data-viewer-pane">
+                        <div class="pane-header">
+                            <h2><i class="fa-solid fa-magnifying-glass-chart"></i> Data Viewer</h2>
+                            <span class="subtitle" id="data-viewer-subtitle">Select a resource on the left to preview data</span>
+                        </div>
+                        
+                        <div class="data-viewer-content" id="data-viewer-content">
+                            <div class="empty-schema-msg">
+                                <i class="fa-solid fa-magnifying-glass-chart"></i>
+                                <p>No resource selected for viewing.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Toast alerts -->
+    <div id="toast-notification" class="toast">
+        <i class="fa-solid fa-circle-check toast-icon"></i>
+        <div class="toast-message">Operation successful!</div>
+    </div>
+    <!-- Load App Script -->
+    <script src="app.js"></script>
+</body>
+</html>

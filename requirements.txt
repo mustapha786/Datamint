@@ -1,0 +1,7 @@
+google-adk
+fastapi
+uvicorn
+google-cloud-bigquery
+google-cloud-storage
+google-cloud-aiplatform
+pydantic
